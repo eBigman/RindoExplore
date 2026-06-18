@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rindo Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&f[]=zodiak@400,500,700&display=swap" rel="stylesheet">
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    :root, [data-theme="light"] {
+      --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+      --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+      --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+      --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+      --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+      --text-2xl: clamp(2rem, 1.2rem + 2.5vw, 3.5rem);
+      --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+      --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+      --space-12: 3rem; --space-16: 4rem;
+      --color-bg: #f7f6f2; --color-surface: #f9f8f5; --color-surface-2: #fbfbf9;
+      --color-surface-offset: #f3f0ec; --color-border: #d4d1ca; --color-divider: #dcd9d5;
+      --color-text: #28251d; --color-text-muted: #66635d; --color-text-faint: #9c9a95;
+      --color-text-inverse: #f9f8f4; --color-primary: #01696f; --color-primary-hover: #0c4e54;
+      --color-warning: #964219; --color-error: #a12c7b; --color-success: #437a22;
+      --color-chip-brown: #8d6748; --color-chip-green: #4d6e3a; --color-chip-red: #a13544; --color-chip-gold: #b1881a;
+      --radius-sm: 0.375rem; --radius-md: 0.5rem; --radius-lg: 0.75rem; --radius-xl: 1rem; --radius-full: 9999px;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.06); --shadow-md: 0 8px 20px rgba(0,0,0,0.08); --shadow-lg: 0 16px 40px rgba(0,0,0,0.12);
+      --transition: 180ms cubic-bezier(0.16,1,0.3,1);
+      --font-display: 'Zodiak', Georgia, serif; --font-body: 'General Sans', 'Inter', sans-serif;
+    }
+    [data-theme="dark"] {
+      --color-bg: #171614; --color-surface: #1c1b19; --color-surface-2: #201f1d; --color-surface-offset: #242320;
+      --color-border: #393836; --color-divider: #262523; --color-text: #e5e1d8; --color-text-muted: #b0aaa0; --color-text-faint: #7c776f;
+      --color-text-inverse: #171614; --color-primary: #4f98a3; --color-primary-hover: #227f8b;
+      --color-warning: #d28a62; --color-error: #d163a7; --color-success: #85b56a;
+      --color-chip-brown: #b08a62; --color-chip-green: #89ad73; --color-chip-red: #dd6974; --color-chip-gold: #d9b560;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.25); --shadow-md: 0 8px 20px rgba(0,0,0,0.3); --shadow-lg: 0 16px 40px rgba(0,0,0,0.4);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+    body{font-family:var(--font-body);font-size:var(--text-base);background:var(--color-bg);color:var(--color-text);line-height:1.6}
+    button,input{font:inherit;color:inherit}
+    a,button,input{transition:all var(--transition)}
+    .app{display:grid;grid-template-columns:360px 1fr;min-height:100dvh}
+    .sidebar{background:var(--color-surface);border-right:1px solid var(--color-border);padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-5);overflow:auto}
+    .map-shell{position:relative;min-height:100dvh}
+    #map{position:absolute;inset:0}
+    .skip-link{position:absolute;left:-9999px;top:0}.skip-link:focus{left:var(--space-4);top:var(--space-4);z-index:10;background:var(--color-primary);color:var(--color-text-inverse);padding:var(--space-3);border-radius:var(--radius-md)}
+    .brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+    .brand-mark{display:flex;align-items:center;gap:var(--space-3)}
+    .logo{width:42px;height:42px;color:var(--color-primary)}
+    .brand h1{font-family:var(--font-display);font-size:var(--text-xl);line-height:1}
+    .subtitle{font-size:var(--text-sm);color:var(--color-text-muted);margin-top:var(--space-2)}
+    .theme-toggle{min-width:44px;min-height:44px;border:1px solid var(--color-border);border-radius:var(--radius-full);background:var(--color-surface-2);display:grid;place-items:center}
+    .hero-note,.card,.panel,.search-results,.legend-inline{background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:var(--radius-xl);box-shadow:var(--shadow-sm)}
+    .hero-note,.card,.panel,.legend-inline{padding:var(--space-4)}
+    .hero-note strong{display:block;font-size:var(--text-sm);margin-bottom:var(--space-2)}
+    .section-title{font-size:var(--text-lg);font-weight:600;margin-bottom:var(--space-3)}
+    .search-row{display:grid;grid-template-columns:1fr auto;gap:var(--space-2)}
+    .search-input,.check-row input[type="checkbox"]{accent-color:var(--color-primary)}
+    .search-input{width:100%;min-height:44px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:var(--radius-md);padding:0 var(--space-3)}
+    .btn{min-height:44px;padding:0 var(--space-4);border-radius:var(--radius-md);border:1px solid transparent;background:var(--color-surface-offset)}
+    .btn-primary{background:var(--color-primary);color:var(--color-text-inverse)} .btn-primary:hover{background:var(--color-primary-hover)}
+    .btn-secondary{border-color:var(--color-border);background:var(--color-surface-2)}
+    .btn-ghost{background:transparent;border-color:var(--color-border)}
+    .stack{display:flex;flex-direction:column;gap:var(--space-3)}
+    .check-row{display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-2) 0}
+    .check-row input{margin-top:0.25rem;width:18px;height:18px}
+    .check-row label{font-size:var(--text-sm)}
+    .meta{font-size:var(--text-xs);color:var(--color-text-muted)}
+    .search-results{display:none;padding:var(--space-2);max-height:200px;overflow:auto}
+    .search-results.active{display:block}
+    .result-item{width:100%;text-align:left;padding:var(--space-3);border-radius:var(--radius-md);border:none;background:transparent}
+    .result-item:hover,.result-item:focus-visible{background:var(--color-surface-offset)}
+    .map-overlay{position:absolute;left:var(--space-4);right:var(--space-4);top:var(--space-4);display:flex;justify-content:space-between;gap:var(--space-3);pointer-events:none}
+    .map-toolbar,.status-banner,.bottom-note{pointer-events:auto}
+    .map-toolbar{display:flex;gap:var(--space-2);flex-wrap:wrap}
+    .toolbar-btn,.status-banner,.bottom-note{backdrop-filter:blur(10px);background:color-mix(in srgb, var(--color-surface) 86%, transparent);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-md)}
+    .toolbar-btn{min-width:44px;min-height:44px;padding:0 var(--space-3)}
+    .status-banner{padding:var(--space-3) var(--space-4);max-width:380px;font-size:var(--text-sm)}
+    .bottom-note{position:absolute;left:var(--space-4);right:var(--space-4);bottom:var(--space-4);padding:var(--space-3) var(--space-4);font-size:var(--text-sm);display:flex;justify-content:space-between;gap:var(--space-3);align-items:center}
+    .legend-list,.detail-list{display:grid;gap:var(--space-2)}
+    .legend-item{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-sm)}
+    .swatch{width:16px;height:16px;border-radius:var(--radius-full);flex:none}
+    .swatch.unpaved{background:var(--color-chip-brown)} .swatch.forestry{background:var(--color-chip-green)} .swatch.restricted{background:var(--color-chip-red)} .swatch.check{background:var(--color-chip-gold)}
+    dialog{border:none;padding:0;background:transparent;max-width:min(520px,calc(100vw - 2rem));width:100%}
+    dialog::backdrop{background:rgba(0,0,0,0.4)}
+    .modal{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg);padding:var(--space-5)}
+    .modal header{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);margin-bottom:var(--space-4)}
+    .modal h2{font-size:var(--text-lg)}
+    .close-btn{min-width:44px;min-height:44px;border:1px solid var(--color-border);border-radius:var(--radius-full);background:var(--color-surface-2)}
+    .pill{display:inline-flex;align-items:center;padding:0.2rem 0.6rem;border-radius:var(--radius-full);font-size:var(--text-xs);font-weight:600}
+    .pill.unpaved{background:color-mix(in srgb, var(--color-chip-brown) 15%, var(--color-surface));color:var(--color-chip-brown)}
+    .pill.forestry{background:color-mix(in srgb, var(--color-chip-green) 15%, var(--color-surface));color:var(--color-chip-green)}
+    .pill.restricted{background:color-mix(in srgb, var(--color-chip-red) 15%, var(--color-surface));color:var(--color-chip-red)}
+    .pill.check{background:color-mix(in srgb, var(--color-chip-gold) 15%, var(--color-surface));color:var(--color-chip-gold)}
+    .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+    .detail-item{padding:var(--space-3);background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:var(--radius-lg)}
+    .detail-item dt{font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:var(--space-1)}
+    .warning-box{padding:var(--space-3);background:color-mix(in srgb, var(--color-warning) 12%, var(--color-surface));border:1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));border-radius:var(--radius-lg);margin-bottom:var(--space-4)}
+    .footer-meta{font-size:var(--text-xs);color:var(--color-text-muted)}
+    @media (max-width: 960px){
+      .app{grid-template-columns:1fr}
+      .sidebar{min-height:auto;border-right:none;border-bottom:1px solid var(--color-border)}
+      .map-shell{min-height:65dvh}
+      .bottom-note{flex-direction:column;align-items:flex-start}
+      .detail-grid{grid-template-columns:1fr}
+    }
+    @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto;transition:none !important}}
+  </style>
+</head>
+<body>
+  <a href="#main" class="skip-link">地図コンテンツへ移動</a>
+  <div class="app">
+    <aside class="sidebar" aria-label="操作パネル">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg class="logo" viewBox="0 0 64 64" fill="none" aria-label="Rindo Explorer ロゴ">
+            <path d="M10 47C19 36 23 24 32 13C37 21 40 28 53 35" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M14 51C23 44 35 45 50 20" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+            <circle cx="49" cy="18" r="5" fill="currentColor"/>
+          </svg>
+          <div>
+            <h1>Rindo Explorer</h1>
+            <p class="subtitle">未舗装林道探索Webアプリ</p>
+          </div>
+        </div>
+        <button class="theme-toggle" data-theme-toggle aria-label="テーマ切替"></button>
+      </div>
+
+      <section class="hero-note">
+        <strong>探索支援のみを目的としたベータ版です。</strong>
+        <p>通行可否、安全性、合法性は保証しません。現地標識・法規・道路管理者の案内を必ず確認してください。</p>
+      </section>
+
+      <section class="card stack" aria-labelledby="search-title">
+        <div>
+          <h2 id="search-title" class="section-title">地点検索</h2>
+          <p class="meta">地点名、住所、山名、施設名で検索できます。</p>
+        </div>
+        <div class="search-row">
+          <input id="searchInput" class="search-input" type="text" maxlength="100" placeholder="例: 浅間山、軽井沢駅" aria-label="地点検索入力" />
+          <button id="searchButton" class="btn btn-primary">検索</button>
+        </div>
+        <div id="searchResults" class="search-results" aria-live="polite"></div>
+      </section>
+
+      <section class="card stack" aria-labelledby="filter-title">
+        <div>
+          <h2 id="filter-title" class="section-title">フィルタ</h2>
+          <p class="meta">表示中の候補道路へ即時適用されます。</p>
+        </div>
+        <div class="check-row"><input id="unpavedOnly" type="checkbox"><label for="unpavedOnly">未舗装のみ</label></div>
+        <div class="check-row"><input id="trackOnly" type="checkbox"><label for="trackOnly">highway=track のみ</label></div>
+        <div class="check-row"><input id="motorcyclePreferred" type="checkbox"><label for="motorcyclePreferred">motorcycle=yes 優先</label></div>
+        <div class="check-row"><input id="excludeRestricted" type="checkbox"><label for="excludeRestricted">制限付き道路を除外</label></div>
+        <div class="check-row"><input id="showReference" type="checkbox" checked><label for="showReference">参考情報を表示</label></div>
+        <div class="search-row">
+          <button id="applyFilters" class="btn btn-primary">適用</button>
+          <button id="resetFilters" class="btn btn-secondary">リセット</button>
+        </div>
+      </section>
+
+      <section class="legend-inline" aria-labelledby="legend-title">
+        <h2 id="legend-title" class="section-title">凡例</h2>
+        <div class="legend-list">
+          <div class="legend-item"><span class="swatch unpaved"></span>未舗装候補</div>
+          <div class="legend-item"><span class="swatch forestry"></span>林業道路候補</div>
+          <div class="legend-item"><span class="swatch restricted"></span>通行制限あり</div>
+          <div class="legend-item"><span class="swatch check"></span>要確認</div>
+        </div>
+      </section>
+
+      <section class="footer-meta">
+        対象地域: 長野県・群馬県 / データ形式: GeoJSON サンプル / 地図: OpenFreeMap + MapLibre
+      </section>
+    </aside>
+
+    <main id="main" class="map-shell">
+      <div id="map" aria-label="候補道路地図"></div>
+      <div class="map-overlay">
+        <div class="map-toolbar" aria-label="地図操作">
+          <button id="locateButton" class="toolbar-btn btn-secondary">現在地</button>
+          <button id="legendButton" class="toolbar-btn btn-secondary">凡例</button>
+          <button id="disclaimerButton" class="toolbar-btn btn-secondary">注意</button>
+        </div>
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite">地図を初期化しています。</div>
+      </div>
+      <div class="bottom-note">
+        <span>ズーム 10 未満では候補道路を非表示、14 以上で詳細参照を有効化します。</span>
+        <span id="featureCount">0 件表示中</span>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="detailDialog" aria-labelledby="detailTitle">
+    <div class="modal">
+      <header>
+        <div>
+          <h2 id="detailTitle">道路詳細</h2>
+          <p id="detailSubtitle" class="meta"></p>
+        </div>
+        <button class="close-btn" data-close-dialog="detailDialog" aria-label="閉じる">✕</button>
+      </header>
+      <div id="warningBox" class="warning-box" hidden></div>
+      <div id="detailHeader" style="margin-bottom:1rem"></div>
+      <dl class="detail-grid" id="detailGrid"></dl>
+    </div>
+  </dialog>
+
+  <dialog id="legendDialog" aria-labelledby="legendDialogTitle">
+    <div class="modal">
+      <header>
+        <div>
+          <h2 id="legendDialogTitle">凡例と注意事項</h2>
+          <p class="meta">色分け区分と利用上の前提を表示します。</p>
+        </div>
+        <button class="close-btn" data-close-dialog="legendDialog" aria-label="閉じる">✕</button>
+      </header>
+      <div class="legend-list" style="margin-bottom:1rem">
+        <div class="legend-item"><span class="swatch unpaved"></span><div><strong>未舗装候補</strong><div class="meta">surface=unpaved / gravel / dirt / ground など</div></div></div>
+        <div class="legend-item"><span class="swatch forestry"></span><div><strong>林業道路候補</strong><div class="meta">highway=track を中心とした作業道候補</div></div></div>
+        <div class="legend-item"><span class="swatch restricted"></span><div><strong>通行制限あり</strong><div class="meta">access / motor_vehicle / motorcycle に制限情報あり</div></div></div>
+        <div class="legend-item"><span class="swatch check"></span><div><strong>要確認</strong><div class="meta">属性不足または現地確認が必要</div></div></div>
+      </div>
+      <div class="warning-box">
+        本アプリは探索候補の可視化を目的とし、通行可能性や安全性を保証しません。私有地、通行止め、災害、季節閉鎖、工事、法令に注意してください。
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="locationDialog" aria-labelledby="locationDialogTitle">
+    <div class="modal">
+      <header>
+        <div>
+          <h2 id="locationDialogTitle">現在地の利用</h2>
+          <p class="meta">ブラウザの位置情報機能を使って現在地へ移動します。</p>
+        </div>
+        <button class="close-btn" data-close-dialog="locationDialog" aria-label="閉じる">✕</button>
+      </header>
+      <p style="margin-bottom:1rem">位置情報は現在地表示のためにのみ利用し、保存しません。</p>
+      <div class="search-row">
+        <button id="confirmLocation" class="btn btn-primary">許可して取得</button>
+        <button class="btn btn-secondary" data-close-dialog="locationDialog">キャンセル</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const appState = {
+      map: null,
+      allFeatures: [],
+      visibleFeatures: [],
+      selectedFeature: null,
+      filterState: {
+        unpavedOnly: false,
+        trackOnly: false,
+        motorcyclePreferred: false,
+        excludeRestricted: false,
+        showReference: true,
+      },
+      uiState: { status: '初期化中' }
+    };
+
+    const ROAD_DATA = {
+      type: 'FeatureCollection',
+      features: [
+        { type:'Feature', properties:{ road_id:'nagano-001', name:'浅間南麓作業道', prefecture_code:'20', highway:'track', surface:'gravel', tracktype:'grade3', smoothness:'bad', access:null, motor_vehicle:null, motorcycle:'yes', four_wd_only:false, candidate_type:'forestry_candidate', warning_flag:false, judgement_reason:'highway=track のため林業道路候補', updated_at:'2026-06-01T09:00:00Z' }, geometry:{ type:'LineString', coordinates:[[138.55,36.43],[138.57,36.435],[138.585,36.44]] } },
+        { type:'Feature', properties:{ road_id:'nagano-002', name:'湯の丸支線', prefecture_code:'20', highway:'service', surface:'dirt', tracktype:'grade4', smoothness:'very_bad', access:null, motor_vehicle:null, motorcycle:null, four_wd_only:false, candidate_type:'unpaved_candidate', warning_flag:false, judgement_reason:'surface=dirt のため未舗装候補', updated_at:'2026-06-01T09:00:00Z' }, geometry:{ type:'LineString', coordinates:[[138.46,36.42],[138.475,36.425],[138.49,36.43]] } },
+        { type:'Feature', properties:{ road_id:'gunma-001', name:'嬬恋林道北線', prefecture_code:'10', highway:'track', surface:null, tracktype:null, smoothness:null, access:'forestry', motor_vehicle:null, motorcycle:null, four_wd_only:false, candidate_type:'restricted', warning_flag:true, judgement_reason:'access=forestry のため通行制限あり', updated_at:'2026-06-01T09:00:00Z' }, geometry:{ type:'LineString', coordinates:[[138.52,36.50],[138.54,36.505],[138.56,36.507]] } },
+        { type:'Feature', properties:{ road_id:'gunma-002', name:null, prefecture_code:'10', highway:'track', surface:null, tracktype:null, smoothness:null, access:null, motor_vehicle:null, motorcycle:null, four_wd_only:false, candidate_type:'needs_check', warning_flag:true, judgement_reason:'属性情報が限定的なため要確認', updated_at:'2026-06-01T09:00:00Z' }, geometry:{ type:'LineString', coordinates:[[138.61,36.46],[138.625,36.47],[138.635,36.478]] } },
+        { type:'Feature', properties:{ road_id:'nagano-003', name:'鹿沢旧道脇道', prefecture_code:'20', highway:'track', surface:'ground', tracktype:'grade2', smoothness:'intermediate', access:null, motor_vehicle:'no', motorcycle:'yes', four_wd_only:false, candidate_type:'restricted', warning_flag:true, judgement_reason:'motor_vehicle=no のため車両制限あり', updated_at:'2026-06-01T09:00:00Z' }, geometry:{ type:'LineString', coordinates:[[138.50,36.40],[138.515,36.405],[138.53,36.408]] } }
+      ]
+    };
+
+    const candidateLabels = {
+      unpaved_candidate: { label:'未舗装候補', className:'unpaved' },
+      forestry_candidate: { label:'林業道路候補', className:'forestry' },
+      restricted: { label:'通行制限あり', className:'restricted' },
+      needs_check: { label:'要確認', className:'check' }
+    };
+
+    const themeButton = document.querySelector('[data-theme-toggle]');
+    let currentTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    const setTheme = (theme) => {
+      currentTheme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      themeButton.innerHTML = theme === 'dark'
+        ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>'
+        : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+      themeButton.setAttribute('aria-label', theme === 'dark' ? 'ライトモードへ切替' : 'ダークモードへ切替');
+    };
+    setTheme(currentTheme);
+    themeButton.addEventListener('click', () => setTheme(currentTheme === 'dark' ? 'light' : 'dark'));
+
+    const statusBanner = document.getElementById('statusBanner');
+    const featureCount = document.getElementById('featureCount');
+    const detailDialog = document.getElementById('detailDialog');
+    const legendDialog = document.getElementById('legendDialog');
+    const locationDialog = document.getElementById('locationDialog');
+
+    function setStatus(message) {
+      appState.uiState.status = message;
+      statusBanner.textContent = message;
+    }
+
+    function filterFeatures(features) {
+      return features.filter((feature) => {
+        const p = feature.properties;
+        if (appState.filterState.unpavedOnly && !['unpaved','gravel','dirt','ground'].includes(p.surface)) return false;
+        if (appState.filterState.trackOnly && p.highway !== 'track') return false;
+        if (appState.filterState.motorcyclePreferred && p.motorcycle !== 'yes') return false;
+        if (appState.filterState.excludeRestricted && p.candidate_type === 'restricted') return false;
+        return true;
+      });
+    }
+
+    function updateSource() {
+      const map = appState.map;
+      if (!map || !map.getSource('roads')) return;
+      const zoom = map.getZoom();
+      let filtered = filterFeatures(appState.allFeatures);
+      if (zoom < 10) filtered = [];
+      appState.visibleFeatures = filtered;
+      map.getSource('roads').setData({ type:'FeatureCollection', features: filtered });
+      featureCount.textContent = `${filtered.length} 件表示中`;
+      if (zoom < 10) setStatus('対象道路はズーム 10 以上で表示されます。');
+      else if (filtered.length === 0) setStatus('条件に一致する道路がありません。');
+      else setStatus(`候補道路を表示中です。ズーム ${zoom.toFixed(1)}。`);
+    }
+
+    function roadColor(type) {
+      return ({ unpaved_candidate:'#8d6748', forestry_candidate:'#4d6e3a', restricted:'#a13544', needs_check:'#b1881a' })[type] || '#01696f';
+    }
+
+    function openDetail(feature) {
+      const p = feature.properties;
+      const label = candidateLabels[p.candidate_type] || candidateLabels.needs_check;
+      document.getElementById('detailTitle').textContent = p.name || '名称未設定';
+      document.getElementById('detailSubtitle').textContent = `${p.road_id} / 更新 ${new Date(p.updated_at).toLocaleDateString('ja-JP')}`;
+      document.getElementById('detailHeader').innerHTML = `<span class="pill ${label.className}">${label.label}</span><p style="margin-top:0.75rem">${p.judgement_reason}</p>`;
+      const warningBox = document.getElementById('warningBox');
+      warningBox.hidden = !p.warning_flag;
+      warningBox.textContent = p.warning_flag ? '制限情報または情報不足があります。現地標識・通行規制を必ず確認してください。' : '';
+      const rows = [
+        ['道路種別', p.highway], ['路面種別', p.surface], ['アクセス制限', p.access], ['自動車制限', p.motor_vehicle], ['二輪制限', p.motorcycle],
+        ['路面参考', [p.tracktype,p.smoothness,p.four_wd_only ? '4WD only' : null].filter(Boolean).join(' / ')], ['区分', label.label], ['判定理由', p.judgement_reason]
+      ];
+      const showReference = appState.filterState.showReference;
+      document.getElementById('detailGrid').innerHTML = rows.filter(([k]) => showReference || !['路面参考'].includes(k)).map(([key,val]) => `<div class="detail-item"><dt>${key}</dt><dd>${val || '情報なし'}</dd></div>`).join('');
+      detailDialog.showModal();
+    }
+
+    function applyFilterStateFromUI() {
+      appState.filterState = {
+        unpavedOnly: document.getElementById('unpavedOnly').checked,
+        trackOnly: document.getElementById('trackOnly').checked,
+        motorcyclePreferred: document.getElementById('motorcyclePreferred').checked,
+        excludeRestricted: document.getElementById('excludeRestricted').checked,
+        showReference: document.getElementById('showReference').checked,
+      };
+      updateSource();
+    }
+
+    function resetFilters() {
+      ['unpavedOnly','trackOnly','motorcyclePreferred','excludeRestricted'].forEach(id => document.getElementById(id).checked = false);
+      document.getElementById('showReference').checked = true;
+      applyFilterStateFromUI();
+    }
+
+    function searchPlace() {
+      const query = document.getElementById('searchInput').value.trim();
+      const resultsBox = document.getElementById('searchResults');
+      if (!query) {
+        setStatus('検索キーワードを入力してください。');
+        resultsBox.classList.remove('active');
+        resultsBox.innerHTML = '';
+        return;
+      }
+      if (query.length > 100) {
+        setStatus('検索キーワードは 100 文字以内で入力してください。');
+        return;
+      }
+      setStatus('地点検索を実行しています。');
+      fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&countrycodes=jp&q=${encodeURIComponent(query)}`, {
+        headers: { 'Accept-Language':'ja,en' }
+      })
+        .then(res => res.json())
+        .then(data => {
+          if (!Array.isArray(data) || data.length === 0) {
+            setStatus('該当する地点が見つかりませんでした。');
+            resultsBox.classList.remove('active');
+            resultsBox.innerHTML = '';
+            return;
+          }
+          resultsBox.classList.add('active');
+          resultsBox.innerHTML = data.map(place => `<button class="result-item" data-lat="${place.lat}" data-lon="${place.lon}">${place.display_name}</button>`).join('');
+          setStatus(`${data.length} 件の候補を表示しています。`);
+        })
+        .catch(() => setStatus('地点検索に失敗しました。時間をおいて再試行してください。'));
+    }
+
+    function moveToCurrentLocation() {
+      if (!navigator.geolocation) {
+        setStatus('このブラウザでは位置情報が利用できません。');
+        return;
+      }
+      setStatus('現在地を取得しています。');
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const { latitude, longitude } = pos.coords;
+        appState.map.flyTo({ center:[longitude, latitude], zoom:13.5, essential:true });
+        const marker = new maplibregl.Marker({ color:'#006494' }).setLngLat([longitude, latitude]);
+        if (appState.currentMarker) appState.currentMarker.remove();
+        appState.currentMarker = marker.addTo(appState.map);
+        setStatus('現在地へ移動しました。');
+      }, () => setStatus('現在地を取得できませんでした。権限拒否またはタイムアウトの可能性があります。'), { enableHighAccuracy:true, timeout:10000, maximumAge:0 });
+    }
+
+    function initMap() {
+      const map = new maplibregl.Map({
+        container: 'map',
+        style: {
+          version: 8,
+          sources: {
+            osm: {
+              type: 'raster',
+              tiles: ['https://tiles.openfreemap.org/styles/liberty/{z}/{x}/{y}.png'],
+              tileSize: 256,
+              attribution: '&copy; OpenStreetMap contributors'
+            },
+            roads: { type: 'geojson', data: { type:'FeatureCollection', features:[] } }
+          },
+          layers: [
+            { id:'osm', type:'raster', source:'osm' },
+            { id:'road-lines', type:'line', source:'roads', paint:{ 'line-color':['get','lineColor'], 'line-width':['interpolate',['linear'],['zoom'],10,2,14,4,16,6], 'line-dasharray':['case',['==',['get','candidate_type'],'restricted'],['literal',[1.6,1.2]],['==',['get','candidate_type'],'needs_check'],['literal',[0.7,1.4]],['literal',[1,0]]] } }
+          ]
+        },
+        center: [138.56, 36.45],
+        zoom: 10.5,
+        minZoom: 5,
+        maxZoom: 17
+      });
+      appState.map = map;
+      appState.allFeatures = ROAD_DATA.features.map(f => ({ ...f, properties: { ...f.properties, lineColor: roadColor(f.properties.candidate_type) } }));
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'bottom-right');
+      map.on('load', () => {
+        updateSource();
+        setStatus('地図の準備ができました。道路をクリックすると詳細を表示します。');
+      });
+      map.on('moveend', updateSource);
+      map.on('zoomend', updateSource);
+      map.on('click', 'road-lines', (e) => {
+        const feature = e.features?.[0];
+        if (feature) openDetail(feature);
+      });
+      map.on('mouseenter', 'road-lines', () => map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'road-lines', () => map.getCanvas().style.cursor = '');
+    }
+
+    document.getElementById('applyFilters').addEventListener('click', applyFilterStateFromUI);
+    document.getElementById('resetFilters').addEventListener('click', resetFilters);
+    document.getElementById('searchButton').addEventListener('click', searchPlace);
+    document.getElementById('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchPlace(); });
+    document.getElementById('searchResults').addEventListener('click', (e) => {
+      const button = e.target.closest('.result-item');
+      if (!button) return;
+      appState.map.flyTo({ center:[Number(button.dataset.lon), Number(button.dataset.lat)], zoom:13.5, essential:true });
+      document.getElementById('searchResults').classList.remove('active');
+      setStatus('選択地点へ移動しました。');
+    });
+    document.getElementById('legendButton').addEventListener('click', () => legendDialog.showModal());
+    document.getElementById('disclaimerButton').addEventListener('click', () => legendDialog.showModal());
+    document.getElementById('locateButton').addEventListener('click', () => locationDialog.showModal());
+    document.getElementById('confirmLocation').addEventListener('click', () => { locationDialog.close(); moveToCurrentLocation(); });
+    document.querySelectorAll('[data-close-dialog]').forEach(btn => btn.addEventListener('click', () => document.getElementById(btn.dataset.closeDialog).close()));
+
+    initMap();
+  </script>
+</body>
+</html>
